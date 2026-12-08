@@ -1,23 +1,15 @@
 "use server";
 
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { getPresignedUrl } from "~/actions/generation";
-import { auth } from "~/lib/auth";
+import { getPresignedUrl } from "~/lib/s3";
+import { requireSession } from "~/lib/session";
 import { db } from "~/server/db";
 import { TrackList } from "./track-list";
 
 export default async function TrackListFetcher() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-
-  if (!session) {
-    redirect("/auth/sign-in");
-  }
+  const session = await requireSession();
 
   const songs = await db.song.findMany({
-    where: { userId: session?.user?.id },
+    where: { userId: session.user.id },
     include: {
       user: {
         select: { name: true },

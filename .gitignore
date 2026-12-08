@@ -46,3 +46,11 @@ backend/*.env
 backend/.env
 backend/.modal*
 backend/brca1_analysis_plot.png
+# Lambda / infra build artifacts (build with infra/deploy.sh instead)
+*.zip
+*.whl
+__pycache__/
+lambda1_package/
+lambda/test_extract/
+infra/.build/
+.env

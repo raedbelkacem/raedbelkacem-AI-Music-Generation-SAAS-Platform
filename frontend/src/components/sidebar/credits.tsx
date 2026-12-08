@@ -1,15 +1,11 @@
 "use server";
 
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { auth } from "~/lib/auth";
+import { getOptionalSession } from "~/lib/session";
 import { db } from "~/server/db";
 
 export async function Credits() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-
+  // Rendered inside the sidebar: show nothing when signed out, don't redirect.
+  const session = await getOptionalSession();
   if (!session) return null;
 
   const user = await db.user.findUniqueOrThrow({

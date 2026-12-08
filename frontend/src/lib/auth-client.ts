@@ -1,3 +1,5 @@
-import { polarClient } from "@polar-sh/better-auth";
 import { createAuthClient } from "better-auth/react";
-export const authClient = createAuthClient({ plugins: [polarClient()] });
+
+// Polar payments are disabled; re-add `polarClient()` to plugins when
+// the polar server plugin in lib/auth.ts is re-enabled.
+export const authClient = createAuthClient();

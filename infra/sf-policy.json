@@ -1,0 +1,48 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "InvokePipelineLambdas",
+      "Effect": "Allow",
+      "Action": "lambda:InvokeFunction",
+      "Resource": [
+        "arn:aws:lambda:${AWS_REGION}:${AWS_ACCOUNT_ID}:function:music-architect-rag-context",
+        "arn:aws:lambda:${AWS_REGION}:${AWS_ACCOUNT_ID}:function:music-architect-qwen-inference",
+        "arn:aws:lambda:${AWS_REGION}:${AWS_ACCOUNT_ID}:function:music-architect-generate-music",
+        "arn:aws:lambda:${AWS_REGION}:${AWS_ACCOUNT_ID}:function:music-architect-generate-cover",
+        "arn:aws:lambda:${AWS_REGION}:${AWS_ACCOUNT_ID}:function:music-architect-finalize",
+        "arn:aws:lambda:${AWS_REGION}:${AWS_ACCOUNT_ID}:function:music-architect-rag-context:*",
+        "arn:aws:lambda:${AWS_REGION}:${AWS_ACCOUNT_ID}:function:music-architect-qwen-inference:*",
+        "arn:aws:lambda:${AWS_REGION}:${AWS_ACCOUNT_ID}:function:music-architect-generate-music:*",
+        "arn:aws:lambda:${AWS_REGION}:${AWS_ACCOUNT_ID}:function:music-architect-generate-cover:*",
+        "arn:aws:lambda:${AWS_REGION}:${AWS_ACCOUNT_ID}:function:music-architect-finalize:*"
+      ]
+    },
+    {
+      "Sid": "LogDeliveryAwsRequiresWildcard",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogDelivery",
+        "logs:GetLogDelivery",
+        "logs:UpdateLogDelivery",
+        "logs:DeleteLogDelivery",
+        "logs:ListLogDeliveries",
+        "logs:PutResourcePolicy",
+        "logs:DescribeResourcePolicies",
+        "logs:DescribeLogGroups"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "XRay",
+      "Effect": "Allow",
+      "Action": [
+        "xray:PutTraceSegments",
+        "xray:PutTelemetryRecords",
+        "xray:GetSamplingRules",
+        "xray:GetSamplingTargets"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

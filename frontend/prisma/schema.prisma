@@ -20,55 +20,54 @@ model User {
   updatedAt     DateTime
   sessions      Session[]
   accounts      Account[]
-  credits       Int @default(100)
-  likes Like[]
-  songs Song[]
+  credits       Int       @default(100)
+  likes         Like[]
+  songs         Song[]
 
   @@unique([email])
   @@map("user")
 }
 
 model Song {
-  id String @id @default(cuid())
-  title String
-  s3Key String?
-  thumbnailS3Key String?
-  status String @default("queued")
-  instrumental Boolean @default(false)
-  prompt String?
-  lyrics String?
+  id                String     @id @default(cuid())
+  title             String
+  s3Key             String?
+  thumbnailS3Key    String?
+  status            String     @default("queued")
+  instrumental      Boolean    @default(false)
+  prompt            String?
+  lyrics            String?
   fullDescribedSong String?
-  describedLyrics String?
-  guidanceScale Float?
-  inferStep Float?
-  audioDuration Float?
-  seed Float?
-  published Boolean @default(false)
-  listenCount Int @default(0)
-  likes Like[]
-  categories Category[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId String
+  describedLyrics   String?
+  guidanceScale     Float?
+  inferStep         Float?
+  audioDuration     Float?
+  seed              Float?
+  published         Boolean    @default(false)
+  listenCount       Int        @default(0)
+  executionArn      String?    // AWS Step Functions execution ARN
+  likes             Like[]
+  categories        Category[]
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  user              User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            String
 
   @@index([s3Key])
 }
 
 model Like {
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId String
-  song Song @relation(fields: [songId], references: [id], onDelete: Cascade)
+  song   Song   @relation(fields: [songId], references: [id], onDelete: Cascade)
   songId String
 
   @@id([userId, songId])
 }
 
 model Category {
-  id String @id @default(cuid())
-  name String @unique
+  id    String @id @default(cuid())
+  name  String @unique
   songs Song[]
 }
 

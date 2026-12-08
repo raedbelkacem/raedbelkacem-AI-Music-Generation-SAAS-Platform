@@ -1,5 +1,5 @@
-transformers
-diffusers
-torch
-pydantic
-boto3
+fastapi>=0.115
+uvicorn[standard]>=0.30
+boto3>=1.35
+pydantic>=2.9
+python-dotenv>=1.0

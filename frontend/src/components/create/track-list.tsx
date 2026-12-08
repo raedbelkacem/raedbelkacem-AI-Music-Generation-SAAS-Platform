@@ -12,7 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { Input } from "../ui/input";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "../ui/button";
 import { getPlayUrl } from "~/actions/generation";
 import { Badge } from "../ui/badge";
@@ -50,6 +50,45 @@ export function TrackList({ tracks }: { tracks: Track[] }) {
   const [trackToRename, setTrackToRename] = useState<Track | null>(null);
   const router = useRouter();
   const setTrack = usePlayerStore((state) => state.setTrack);
+
+  // Poll pending songs; refresh the server data once any of them finishes.
+  const pendingIds = tracks
+    .filter((t) => t.status === "queued" || t.status === "processing")
+    .map((t) => t.id)
+    .join(",");
+
+  useEffect(() => {
+    if (!pendingIds) return;
+    const ids = pendingIds.split(",");
+    let cancelled = false;
+
+    const poll = async () => {
+      const results = await Promise.all(
+        ids.map(async (id) => {
+          try {
+            const res = await fetch(`/api/generation/status/${id}`, {
+              cache: "no-store",
+            });
+            if (!res.ok) return "processing";
+            const data = (await res.json()) as { status: string };
+            return data.status;
+          } catch {
+            return "processing";
+          }
+        }),
+      );
+      if (!cancelled && results.some((s) => s !== "processing")) {
+        router.refresh();
+      }
+    };
+
+    const interval = setInterval(() => void poll(), 5000);
+    void poll();
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [pendingIds, router]);
 
   const handleTrackSelect = async (track: Track) => {
     if (loadingTrackId) return;
@@ -146,7 +185,7 @@ export function TrackList({ tracks }: { tracks: Track[] }) {
                           Not enough credits
                         </h3>
                         <p className="text-muted-foreground truncate text-xs">
-                          Please purchase more credits to generate this song.
+                          You ran out of credits for this song.
                         </p>
                       </div>
                     </div>
@@ -167,7 +206,7 @@ export function TrackList({ tracks }: { tracks: Track[] }) {
                           Processing song...
                         </h3>
                         <p className="text-muted-foreground truncate text-xs">
-                          Refresh to check the status.
+                          This usually takes a few minutes.
                         </p>
                       </div>
                     </div>

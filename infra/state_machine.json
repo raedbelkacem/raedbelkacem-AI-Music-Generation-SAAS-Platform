@@ -1,0 +1,173 @@
+{
+  "Comment": "Music Architect AI - Generation Pipeline v5",
+  "StartAt": "PrepareContext",
+  "States": {
+    "PrepareContext": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:${AWS_REGION}:${AWS_ACCOUNT_ID}:function:music-architect-rag-context",
+      "Parameters": {
+        "generation_type.$": "$.generation_type",
+        "payload.$": "$.user_input",
+        "song_id.$": "$.song_id"
+      },
+      "ResultPath": "$.rag_result",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.rag_error",
+          "Next": "EmptyRagContext"
+        }
+      ],
+      "Next": "GeneratePromptAndLyrics"
+    },
+
+    "EmptyRagContext": {
+      "Type": "Pass",
+      "Comment": "RAG is optional: give Qwen an empty context so its input paths still resolve",
+      "Result": { "rag_context": { "context_string": "" } },
+      "ResultPath": "$.rag_result",
+      "Next": "GeneratePromptAndLyrics"
+    },
+
+    "GeneratePromptAndLyrics": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:${AWS_REGION}:${AWS_ACCOUNT_ID}:function:music-architect-qwen-inference",
+      "Parameters": {
+        "generation_type.$": "$.generation_type",
+        "user_input.$": "$.user_input",
+        "rag_context.$": "$.rag_result.rag_context.context_string",
+        "song_params.$": "$.song_params",
+        "song_id.$": "$.song_id"
+      },
+      "ResultPath": "$.qwen_result",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 3,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "GenerationFailed"
+        }
+      ],
+      "Next": "ParallelGeneration"
+    },
+
+    "ParallelGeneration": {
+      "Type": "Parallel",
+      "Branches": [
+        {
+          "StartAt": "GenerateAudio",
+          "States": {
+            "GenerateAudio": {
+              "Type": "Task",
+              "Resource": "arn:aws:lambda:${AWS_REGION}:${AWS_ACCOUNT_ID}:function:music-architect-generate-music",
+              "Parameters": {
+                "ace_step_tags.$": "$.qwen_result.llm_output.prompt",
+                "lyrics.$": "$.qwen_result.llm_output.lyrics",
+                "song_params.$": "$.song_params",
+                "song_id.$": "$.song_id"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException"],
+                  "IntervalSeconds": 5,
+                  "MaxAttempts": 2,
+                  "BackoffRate": 2
+                }
+              ],
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "GenerateCover",
+          "States": {
+            "GenerateCover": {
+              "Type": "Task",
+              "Resource": "arn:aws:lambda:${AWS_REGION}:${AWS_ACCOUNT_ID}:function:music-architect-generate-cover",
+              "Parameters": {
+                "ace_step_tags.$": "$.qwen_result.llm_output.prompt",
+                "categories.$": "$.qwen_result.llm_output.categories",
+                "song_id.$": "$.song_id"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException"],
+                  "IntervalSeconds": 5,
+                  "MaxAttempts": 2,
+                  "BackoffRate": 2
+                }
+              ],
+              "Catch": [
+                {
+                  "ErrorEquals": ["States.ALL"],
+                  "ResultPath": "$.cover_error",
+                  "Next": "NoCover"
+                }
+              ],
+              "End": true
+            },
+            "NoCover": {
+              "Type": "Pass",
+              "Comment": "Cover is optional: a failed cover still produces a song",
+              "Result": { "cover_s3_key": "" },
+              "End": true
+            }
+          }
+        }
+      ],
+      "ResultPath": "$.parallel_results",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "GenerationFailed"
+        }
+      ],
+      "Next": "FinalizeAndNotify"
+    },
+
+    "FinalizeAndNotify": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:${AWS_REGION}:${AWS_ACCOUNT_ID}:function:music-architect-finalize",
+      "Parameters": {
+        "song_id.$": "$.song_id",
+        "music_result.$": "$.parallel_results[0]",
+        "cover_result.$": "$.parallel_results[1]",
+        "ace_step_tags.$": "$.qwen_result.llm_output.prompt",
+        "lyrics.$": "$.qwen_result.llm_output.lyrics",
+        "categories.$": "$.qwen_result.llm_output.categories",
+        "generation_type.$": "$.generation_type"
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "End": true
+    },
+
+    "GenerationFailed": {
+      "Type": "Fail",
+      "Error": "GenerationFailed",
+      "Cause": "A required step (lyrics, audio) failed. See the execution history for details."
+    }
+  }
+}

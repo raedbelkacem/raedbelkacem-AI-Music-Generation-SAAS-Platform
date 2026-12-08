@@ -1,0 +1,7 @@
+# Dependencies for the RAG Lambda container (rag.Dockerfile).
+# The other Lambdas only use the standard library + boto3 (bundled in the
+# Lambda Python runtime), so they need no requirements file.
+# torch is installed separately in the Dockerfile from the CPU-only index.
+numpy==1.26.4
+chromadb==0.5.23
+sentence-transformers==3.0.1

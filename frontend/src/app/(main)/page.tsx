@@ -1,19 +1,11 @@
 import { Music } from "lucide-react";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { getPresignedUrl } from "~/actions/generation";
+import { getPresignedUrl } from "~/lib/s3";
 import { SongCard } from "~/components/home/song-card";
-import { auth } from "~/lib/auth";
+import { requireSession } from "~/lib/session";
 import { db } from "~/server/db";
 
 export default async function Page() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-
-  if (!session) {
-    redirect("/auth/sign-in");
-  }
+  const session = await requireSession();
 
   const songs = await db.song.findMany({
     where: {
@@ -31,13 +23,11 @@ export default async function Page() {
         },
       },
       categories: true,
-      likes: session.user.id
-        ? {
-            where: {
-              userId: session.user.id,
-            },
-          }
-        : false,
+      likes: {
+        where: {
+          userId: session.user.id,
+        },
+      },
     },
     orderBy: {
       createdAt: "desc",
@@ -103,7 +93,6 @@ export default async function Page() {
     <div className="p-4">
       <h1 className="text-3xl font-bold tracking-tight">Discover Music</h1>
 
-      {/* Trending songs */}
       {trendingSongs.length > 0 && (
         <div className="mt-6">
           <h2 className="text-xl font-semibold">Trending</h2>
@@ -115,7 +104,6 @@ export default async function Page() {
         </div>
       )}
 
-      {/* Categories */}
       {Object.entries(categorizedSongs)
         .slice(0, 5)
         .map(([category, songs]) => (
